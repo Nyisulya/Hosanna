@@ -258,9 +258,18 @@
                     @csrf
                     
                     <div class="form-group">
-                        <label class="form-label">{{ __('Email Address') }}</label>
-                        <input type="email" name="email" class="form-control @error('email') is-invalid @enderror" 
-                               placeholder="{{ __('Enter your email') }}" value="{{ old('email') }}" required autofocus>
+                        <label class="form-label">
+                            @if(app()->getLocale() == 'sw')
+                                Namba ya Simu, Jina, au Barua Pepe
+                            @else
+                                Phone Number, Name, or Email
+                            @endif
+                        </label>
+                        <input type="text" name="login" class="form-control @error('login') is-invalid @enderror @error('email') is-invalid @enderror" 
+                               placeholder="{{ app()->getLocale() == 'sw' ? 'Mfano: 0712 345 678 au Jina / Email' : 'e.g. 0712 345 678, Name, or Email' }}" value="{{ old('login', old('email')) }}" required autofocus>
+                        @error('login')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
                         @error('email')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror

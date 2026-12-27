@@ -604,20 +604,22 @@ class SmsService
      * @param string|null $loginUrl
      * @return string
      */
-    public static function buildRegistrationWelcomeMessage($fullName, $email, $plainPassword, $loginUrl = null)
+    public static function buildRegistrationWelcomeMessage($fullName, $email, $plainPassword, $loginUrl = null, $phone = null)
     {
         $churchName = self::getChurchName();
         $header = self::getHeader('USAJILI WA MSHIRIKI WA KIDIGITALI');
         $url = !empty($loginUrl) ? $loginUrl : 'https://hossana.nyisu.com';
+        $phoneLine = !empty($phone) ? "- Namba ya Simu: {$phone}\n" : "";
 
         return "{$header}\n" .
                "Bwana asifiwe Ndugu {$fullName},\n\n" .
                "Karibu kwenye mfumo wa kidigitali wa kanisa ({$churchName}). Usajili wako umekamilika kikamilifu.\n\n" .
                "Taarifa zako za kuingia kwenye mfumo:\n" .
                "- Tovuti: {$url}\n" .
+               "{$phoneLine}" .
                "- Barua Pepe (Email): {$email}\n" .
                "- Nenosiri (Password): {$plainPassword}\n\n" .
-               "Tafadhali fungua kiungo hicho ukitumia taarifa hizi ili kutazama taarifa zako, michango, matangazo na huduma za kanisa. Baada ya kuingia, unashauriwa kubadilisha nenosiri lako kwa usalama zaidi.\n\n" .
+               "Unaweza kuingia kwa kutumia namba yako ya simu (au jina/email) na nenosiri lako. Baada ya kuingia, unashauriwa kubadilisha nenosiri lako kwa usalama zaidi.\n\n" .
                "\"Bwana akubarikie, na kukulinda.\" - Hesabu 6:24\n" .
                "Mungu akubariki sana!";
     }
@@ -638,7 +640,7 @@ class SmsService
             return false;
         }
 
-        $message = self::buildRegistrationWelcomeMessage($fullName, $email, $plainPassword, $loginUrl);
+        $message = self::buildRegistrationWelcomeMessage($fullName, $email, $plainPassword, $loginUrl, $phone);
         return self::send($phone, $message);
     }
 }
