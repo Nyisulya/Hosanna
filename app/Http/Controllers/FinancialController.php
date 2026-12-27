@@ -417,27 +417,10 @@ class FinancialController extends Controller
     /**
      * Display reports
      */
-    public function reports(Request $request): View
+    public function reports(Request $request)
     {
         $this->authorize('viewAny', Transaction::class);
 
-        $startDate = $request->get('start_date', Carbon::now()->startOfYear()->toDateString());
-        $endDate = $request->get('end_date', Carbon::now()->toDateString());
-
-        // Monthly income vs expense
-        $driver = DB::connection()->getDriverName();
-        $dateExpr = $driver === 'pgsql' ? "to_char(transaction_date, 'YYYY-MM')" : ($driver === 'mysql' ? "DATE_FORMAT(transaction_date, '%Y-%m')" : "strftime('%Y-%m', transaction_date)");
-
-        $monthlyData = Transaction::byDateRange($startDate, $endDate)
-            ->select(
-                DB::raw("$dateExpr as month"),
-                'type',
-                DB::raw('SUM(amount) as total')
-            )
-            ->groupBy('month', 'type')
-            ->orderBy('month')
-            ->get();
-
-        return view('financial.reports.index', compact('monthlyData', 'startDate', 'endDate'));
+        return redirect()->route('reports.financial', $request->query());
     }
 }

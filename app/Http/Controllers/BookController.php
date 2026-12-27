@@ -35,6 +35,14 @@ class BookController extends Controller
     }
 
     /**
+     * Redirect to admin book management page for creating a book.
+     */
+    public function create()
+    {
+        return redirect()->route('books.admin');
+    }
+
+    /**
      * Store a newly created book.
      */
     public function store(Request $request)

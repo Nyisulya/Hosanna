@@ -134,7 +134,7 @@ class AttendanceController extends Controller
             $absentMembers = Member::where('status', 'active')
                 ->whereNotIn('id', $attendedMemberIds)
                 ->with('smallGroups')
-                ->orderBy('first_name')
+                ->orderBy('full_name')
                 ->take(50)
                 ->get();
 

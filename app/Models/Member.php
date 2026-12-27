@@ -84,6 +84,12 @@ class Member extends Model
     {
         return $this->hasOne(MemberQrCode::class);
     }
+    public function getFirstNameAttribute(): string
+    {
+        $parts = preg_split('/\s+/', trim((string) $this->full_name));
+        return $parts[0] ?? '';
+    }
+
     public function getQrCodeContentAttribute()
     {
         return json_encode([
