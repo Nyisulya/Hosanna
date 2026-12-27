@@ -40,9 +40,19 @@ class ProfileController extends Controller
         $user = Auth::user();
         $member = $user->member;
 
+        $existingMemberByEmail = !$member && $request->filled('email')
+            ? \App\Models\Member::withTrashed()->where('email', trim((string) $request->input('email')))->first()
+            : null;
+
+        // If an unlinked member with this email already exists, we will link it instead of failing uniqueness
+        $ignoreMemberId = $member?->id;
+        if (!$ignoreMemberId && $existingMemberByEmail && (empty($existingMemberByEmail->user_id) || $existingMemberByEmail->user_id === $user->id)) {
+            $ignoreMemberId = $existingMemberByEmail->id;
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email,' . $user->id . ($member ? '|unique:members,email,' . $member->id : ''),
+            'email' => 'required|email|unique:users,email,' . $user->id . ($ignoreMemberId ? '|unique:members,email,' . $ignoreMemberId : '|unique:members,email'),
             'phone' => 'nullable|string|max:20',
             'gender' => 'nullable|in:male,female,other',
             'date_of_birth' => 'nullable|date|before:today',
@@ -64,80 +74,84 @@ class ProfileController extends Controller
             $validated['name'] = $user->name;
         }
 
-        // Update user basic details
-        $userData = [
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-        ];
+        try {
+            // Update user basic details
+            $userData = [
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+            ];
 
-        // Update password if entered
-        if ($request->filled('password')) {
-            $userData['password'] = \Illuminate\Support\Facades\Hash::make($request->password);
-        }
-
-        $user->update($userData);
-
-        // Handle profile photo upload
-        $photoPath = null;
-        if ($request->hasFile('profile_photo')) {
-            // Delete old photo if exists
-            if ($member && $member->profile_photo) {
-                Storage::disk('public')->delete($member->profile_photo);
+            // Update password if entered
+            if ($request->filled('password')) {
+                $userData['password'] = \Illuminate\Support\Facades\Hash::make($request->password);
             }
 
-            // Store new photo
-            $photoPath = $request->file('profile_photo')->store('profile_photos', 'public');
-        }
+            $user->update($userData);
 
-        // Create or update member profile
-        if (!$member) {
-            // Create new member profile
-            $member = \App\Models\Member::create([
+            // Handle profile photo upload
+            $photoPath = null;
+            if ($request->hasFile('profile_photo')) {
+                if ($member && $member->profile_photo) {
+                    Storage::disk('public')->delete($member->profile_photo);
+                }
+
+                $photoPath = $request->file('profile_photo')->store('profile_photos', 'public');
+            }
+
+            // Build member payload safely without assuming optional keys exist in $validated
+            $memberFields = [
+                'full_name'               => $validated['name'],
+                'email'                   => $validated['email'],
+                'phone'                   => array_key_exists('phone', $validated) ? $validated['phone'] : ($member?->phone),
+                'gender'                  => array_key_exists('gender', $validated) ? $validated['gender'] : ($member?->gender),
+                'date_of_birth'           => array_key_exists('date_of_birth', $validated) ? $validated['date_of_birth'] : ($member?->date_of_birth),
+                'marital_status'          => array_key_exists('marital_status', $validated) ? $validated['marital_status'] : ($member?->marital_status),
+                'wedding_date'            => array_key_exists('wedding_date', $validated) ? $validated['wedding_date'] : ($member?->wedding_date),
+                'address'                 => array_key_exists('address', $validated) ? $validated['address'] : ($member?->address),
+                'salvation_date'          => array_key_exists('salvation_date', $validated) ? $validated['salvation_date'] : ($member?->salvation_date),
+                'baptism_date'            => array_key_exists('baptism_date', $validated) ? $validated['baptism_date'] : ($member?->baptism_date),
+                'emergency_contact_name'  => array_key_exists('emergency_contact_name', $validated) ? $validated['emergency_contact_name'] : ($member?->emergency_contact_name),
+                'emergency_contact_phone' => array_key_exists('emergency_contact_phone', $validated) ? $validated['emergency_contact_phone'] : ($member?->emergency_contact_phone),
+            ];
+
+            if (!$member && $existingMemberByEmail && (empty($existingMemberByEmail->user_id) || $existingMemberByEmail->user_id === $user->id)) {
+                if ($existingMemberByEmail->trashed()) {
+                    $existingMemberByEmail->restore();
+                }
+                $member = $existingMemberByEmail;
+                $memberFields['user_id'] = $user->id;
+                $memberFields['status'] = $member->status ?: 'active';
+                $memberFields['profile_photo'] = $photoPath ?? $member->profile_photo;
+                $member->update($memberFields);
+            } elseif (!$member) {
+                $memberFields['user_id'] = $user->id;
+                $memberFields['profile_photo'] = $photoPath;
+                $memberFields['status'] = 'active';
+                $member = \App\Models\Member::create($memberFields);
+            } else {
+                $memberFields['profile_photo'] = $photoPath ?? $member->profile_photo;
+                $member->update($memberFields);
+            }
+
+            // Sync departments only when departments section was submitted
+            if ($request->has('departments')) {
+                $member->departments()->sync($validated['departments'] ?? []);
+            } elseif ($request->has('departments_submitted')) {
+                $member->departments()->detach();
+            }
+
+            return redirect()->route('profile.index')
+                ->with('success', 'Profile updated successfully!');
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Profile update failed: ' . $e->getMessage(), [
                 'user_id' => $user->id,
-                'full_name' => $validated['name'],
-                'email' => $validated['email'],
-                'phone' => $validated['phone'],
-                'gender' => $validated['gender'],
-                'date_of_birth' => $validated['date_of_birth'],
-                'marital_status' => $validated['marital_status'],
-                'wedding_date' => $validated['wedding_date'],
-                'address' => $validated['address'],
-                'salvation_date' => $validated['salvation_date'],
-                'baptism_date' => $validated['baptism_date'],
-                'emergency_contact_name' => $validated['emergency_contact_name'],
-                'emergency_contact_phone' => $validated['emergency_contact_phone'],
-                'profile_photo' => $photoPath,
-                'member_number' => 'MEM' . str_pad($user->id, 6, '0', STR_PAD_LEFT),
-                'status' => 'active',
+                'exception' => $e,
             ]);
-        } else {
-            // Update existing member profile
-            $member->update([
-                'full_name' => $validated['name'],
-                'email' => $validated['email'],
-                'phone' => $validated['phone'],
-                'gender' => $validated['gender'],
-                'date_of_birth' => $validated['date_of_birth'],
-                'marital_status' => $validated['marital_status'],
-                'wedding_date' => $validated['wedding_date'],
-                'address' => $validated['address'],
-                'salvation_date' => $validated['salvation_date'],
-                'baptism_date' => $validated['baptism_date'],
-                'emergency_contact_name' => $validated['emergency_contact_name'],
-                'emergency_contact_phone' => $validated['emergency_contact_phone'],
-                'profile_photo' => $photoPath ?? $member->profile_photo,
-            ]);
-        }
 
-        // Sync departments
-        if (isset($validated['departments'])) {
-            $member->departments()->sync($validated['departments']);
-        } else {
-            $member->departments()->detach();
+            return back()
+                ->withInput($request->except(['password', 'password_confirmation', '_token']))
+                ->with('error', 'Samahani, imeshindikana kuhifadhi taarifa za wasifu. Tafadhali jaribu tena.');
         }
-
-        return redirect()->route('profile.index')
-            ->with('success', 'Profile updated successfully!');
     }
     
     /**

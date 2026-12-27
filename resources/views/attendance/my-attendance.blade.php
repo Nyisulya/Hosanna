@@ -29,7 +29,7 @@
 
     <div class="card">
         <div class="card-header">
-            <h3 class="card-title">Attendance Records for {{ $member->full_name }}</h3>
+            <h3 class="card-title">Attendance Records for {{ $member->full_name ?? auth()->user()->name }}</h3>
         </div>
         <div class="card-body">
             @if($attendances->count())
@@ -46,12 +46,32 @@
                         </thead>
                         <tbody>
                             @foreach($attendances as $attendance)
+                            @php
+                                $event = $attendance->event;
+                                $eventDate = $event && $event->date ? \Carbon\Carbon::parse($event->date)->format('M d, Y') : 'N/A';
+                                $eventTime = 'N/A';
+                                if ($event && $event->start_time) {
+                                    try {
+                                        $eventTime = \Carbon\Carbon::parse($event->start_time)->format('h:i A');
+                                    } catch (\Throwable $e) {
+                                        $eventTime = (string) $event->start_time;
+                                    }
+                                }
+                                $scannedAt = null;
+                                if ($attendance->scanned_at) {
+                                    try {
+                                        $scannedAt = \Carbon\Carbon::parse($attendance->scanned_at)->format('M d, Y h:i A');
+                                    } catch (\Throwable $e) {
+                                        $scannedAt = (string) $attendance->scanned_at;
+                                    }
+                                }
+                            @endphp
                             <tr>
                                 <td>
-                                    <strong>{{ $attendance->event->name }}</strong>
+                                    <strong>{{ $event->name ?? 'Church Event' }}</strong>
                                 </td>
-                                <td>{{ $attendance->event->date->format('M d, Y') }}</td>
-                                <td>{{ $attendance->event->start_time ? \Carbon\Carbon::parse($attendance->event->start_time)->format('h:i A') : 'N/A' }}</td>
+                                <td>{{ $eventDate }}</td>
+                                <td>{{ $eventTime }}</td>
                                 <td>
                                     @if($attendance->status === 'present')
                                         <span class="badge badge-success"><i class="fas fa-check"></i> Present</span>
@@ -60,12 +80,12 @@
                                     @elseif($attendance->status === 'late')
                                         <span class="badge badge-warning"><i class="fas fa-clock"></i> Late</span>
                                     @else
-                                        <span class="badge badge-secondary">{{ ucfirst($attendance->status) }}</span>
+                                        <span class="badge badge-secondary">{{ ucfirst($attendance->status ?? 'unknown') }}</span>
                                     @endif
                                 </td>
                                 <td>
-                                    @if($attendance->scanned_at)
-                                        {{ $attendance->scanned_at->format('M d, Y h:i A') }}
+                                    @if($scannedAt)
+                                        {{ $scannedAt }}
                                     @else
                                         <span class="text-muted">Not recorded</span>
                                     @endif

@@ -13,11 +13,28 @@
                 </div>
             </div>
 
-            <!-- Warning Message for Incomplete Profile -->
+            <!-- Warning / Error Messages -->
             @if(session('warning'))
                 <div class="alert alert-warning alert-dismissible fade show">
                     <button type="button" class="close" data-dismiss="alert">&times;</button>
                     <i class="fas fa-exclamation-triangle"></i> {{ session('warning') }}
+                </div>
+            @endif
+            @if(session('error'))
+                <div class="alert alert-danger alert-dismissible fade show">
+                    <button type="button" class="close" data-dismiss="alert">&times;</button>
+                    <i class="fas fa-times-circle"></i> {{ session('error') }}
+                </div>
+            @endif
+            @if($errors->any())
+                <div class="alert alert-danger alert-dismissible fade show">
+                    <button type="button" class="close" data-dismiss="alert">&times;</button>
+                    <strong><i class="fas fa-exclamation-circle"></i> Tafadhali kagua makosa yafuatayo:</strong>
+                    <ul class="mb-0 mt-1">
+                        @foreach($errors->all() as $err)
+                            <li>{{ $err }}</li>
+                        @endforeach
+                    </ul>
                 </div>
             @endif
 
@@ -25,6 +42,7 @@
             <form action="{{ route('profile.update') }}" method="POST" enctype="multipart/form-data" id="profileForm">
                 @csrf
                 @method('PUT')
+                <input type="hidden" name="departments_submitted" value="1">
 
                 <!-- Nav Tabs -->
                 <div class="card card-primary card-tabs">
