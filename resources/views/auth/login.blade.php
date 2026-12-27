@@ -260,13 +260,13 @@
                     <div class="form-group">
                         <label class="form-label">
                             @if(app()->getLocale() == 'sw')
-                                Namba ya Simu, Jina, au Barua Pepe
+                                Ingiza Namba ya Simu, Email, au Jina Lako
                             @else
-                                Phone Number, Name, or Email
+                                Enter Phone Number, Email, or Your Name
                             @endif
                         </label>
                         <input type="text" name="login" class="form-control @error('login') is-invalid @enderror @error('email') is-invalid @enderror" 
-                               placeholder="{{ app()->getLocale() == 'sw' ? 'Mfano: 0712 345 678 au Jina / Email' : 'e.g. 0712 345 678, Name, or Email' }}" value="{{ old('login', old('email')) }}" required autofocus>
+                               placeholder="{{ app()->getLocale() == 'sw' ? 'Mfano: 0712 345 678, email, au jina lako' : 'e.g. 0712 345 678, email, or your name' }}" value="{{ old('login', old('email')) }}" required autofocus>
                         @error('login')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror

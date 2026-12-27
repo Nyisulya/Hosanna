@@ -49,7 +49,7 @@
                 <thead class="bg-gray-100">
                     <tr>
                         <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">User</th>
-                        <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Email</th>
+                        <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Phone / Email</th>
                         <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Role</th>
                         <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Joined</th>
                         <th class="px-4 py-3 text-left text-sm font-semibold text-gray-700">Actions</th>
@@ -72,7 +72,12 @@
                             </div>
                         </td>
                         <td class="px-4 py-3">
-                            <p class="text-sm text-gray-900">{{ $user->email }}</p>
+                            @if($user->member && $user->member->phone)
+                                <p class="text-sm font-medium text-gray-900"><i class="fas fa-phone-alt text-blue-600 mr-1 text-xs"></i>{{ $user->member->phone }}</p>
+                                <p class="text-xs text-gray-500">{{ $user->email }}</p>
+                            @else
+                                <p class="text-sm text-gray-900">{{ $user->email }}</p>
+                            @endif
                             @if($user->email_verified_at)
                             <span class="text-xs text-green-600">✓ Verified</span>
                             @else

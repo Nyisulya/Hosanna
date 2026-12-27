@@ -14,7 +14,7 @@ class UserController extends Controller
     public function index(): View
     {
         $this->authorize('viewAny', User::class);
-        $users = User::with('roles')->orderBy('created_at', 'desc')->paginate(15);
+        $users = User::with(['roles', 'member'])->orderBy('created_at', 'desc')->paginate(15);
         return view('users.index', compact('users'));
     }
 
