@@ -4,10 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Usajili wa Mshiriki - {{ config('app.name', 'Hosanna Church') }}</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#1e3a8a">
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/images/icons/icon.svg">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ asset('js/csrf-refresh.js') }}" defer></script>
     <style>
         body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
     </style>
@@ -27,6 +29,12 @@
         <!-- Card -->
         <div class="bg-white rounded-2xl shadow-lg p-6 sm:p-8">
 
+            @if (session('warning'))
+                <div class="mb-5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm">
+                    {{ session('warning') }}
+                </div>
+            @endif
+
             @if ($errors->any())
                 <div class="mb-5 rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">
                     <ul class="list-disc list-inside space-y-1">
@@ -37,7 +45,7 @@
                 </div>
             @endif
 
-            <form action="{{ route('public.register.store') }}" method="POST" class="space-y-5">
+            <form id="publicRegisterForm" action="{{ route('public.register.store') }}" method="POST" class="space-y-5">
                 @csrf
 
                 <!-- Honeypot (hidden from real users) -->
@@ -114,8 +122,8 @@
                            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                 </div>
 
-                <button type="submit"
-                        class="w-full bg-blue-700 hover:bg-blue-800 text-white font-semibold py-3 rounded-lg transition shadow-md">
+                <button type="submit" id="submitRegisterBtn"
+                        class="w-full bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-semibold py-3 rounded-lg transition shadow-md">
                     Tuma Taarifa
                 </button>
 
@@ -130,5 +138,20 @@
         </p>
     </div>
 
+    <script>
+        (function () {
+            var form = document.getElementById('publicRegisterForm');
+            var btn = document.getElementById('submitRegisterBtn');
+            if (form && btn) {
+                form.addEventListener('submit', function () {
+                    if (btn.disabled) return;
+                    btn.dataset.originalText = btn.innerHTML;
+                    btn.dataset.submitting = 'true';
+                    btn.disabled = true;
+                    btn.innerHTML = 'Inatuma taarifa...';
+                });
+            }
+        })();
+    </script>
 </body>
 </html>

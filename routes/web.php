@@ -11,6 +11,11 @@ Route::get('lang/{locale}', function ($locale) {
     return back();
 })->name('lang.switch');
 
+Route::get('csrf-token', function () {
+    return response()->json(['token' => csrf_token()])
+        ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+})->name('csrf.token');
+
 
 
 Route::get('/', function () {

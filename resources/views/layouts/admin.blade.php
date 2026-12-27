@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $churchName ?? config('app.name', 'Hosanna International Church') }} - Management System</title>
     
     <!-- Google Font: Source Sans Pro -->
@@ -20,6 +21,7 @@
     <meta name="apple-mobile-web-app-title" content="Hosanna Church">
     <link rel="apple-touch-icon" href="/images/icons/icon.svg">
     <script src="{{ asset('js/pwa-install.js') }}?v={{ filemtime(public_path('js/pwa-install.js')) }}" defer></script>
+    <script src="{{ asset('js/csrf-refresh.js') }}" defer></script>
     
     <!-- TailwindCSS (for compatibility with existing views) -->
     <script src="https://cdn.tailwindcss.com"></script>

@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Login - {{ $churchName ?? config('app.name', 'Hosanna International Church') }}</title>
     
     <!-- Google Font -->
@@ -20,6 +21,7 @@
     <meta name="apple-mobile-web-app-title" content="Hosanna Church">
     <link rel="apple-touch-icon" href="/images/icons/icon.svg">
     <script src="{{ asset('js/pwa-install.js') }}?v={{ filemtime(public_path('js/pwa-install.js')) }}" defer></script>
+    <script src="{{ asset('js/csrf-refresh.js') }}" defer></script>
     
     <!-- Bootstrap -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -233,6 +235,13 @@
                     <p>{{ __('Please login to access your account') }}</p>
                 </div>
                 
+                @if (session('warning'))
+                    <div class="alert alert-warning">
+                        <i class="fas fa-info-circle me-2"></i>
+                        {{ session('warning') }}
+                    </div>
+                @endif
+
                 @if ($errors->any())
                     <div class="alert alert-danger">
                         <i class="fas fa-exclamation-circle me-2"></i>

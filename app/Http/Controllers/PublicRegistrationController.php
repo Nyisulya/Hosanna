@@ -3,10 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\Member;
+use App\Models\User;
+use App\Services\SmsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Spatie\Permission\Models\Role;
 
 /**
  * Public (guest) self-registration.
@@ -35,6 +41,24 @@ class PublicRegistrationController extends Controller
             return redirect()->route('public.register.success');
         }
 
+        // Normalize whitespace before validation
+        $request->merge([
+            'full_name' => is_string($request->input('full_name')) ? trim($request->input('full_name')) : $request->input('full_name'),
+            'phone'     => is_string($request->input('phone')) ? trim($request->input('phone')) : $request->input('phone'),
+            'email'     => is_string($request->input('email')) && trim($request->input('email')) !== '' ? strtolower(trim($request->input('email'))) : null,
+            'address'   => is_string($request->input('address')) ? trim($request->input('address')) : $request->input('address'),
+        ]);
+
+        // Prevent duplicate creation if user tapped Submit twice or pressed Back and resubmitted
+        $recentDuplicate = Member::where('full_name', $request->input('full_name'))
+            ->where('phone', $request->input('phone'))
+            ->where('created_at', '>=', now()->subMinutes(5))
+            ->first();
+
+        if ($recentDuplicate) {
+            return redirect()->route('public.register.success');
+        }
+
         $data = $request->validate([
             'full_name'      => ['required', 'string', 'max:255'],
             'phone'          => ['required', 'string', 'max:20'],
@@ -58,35 +82,58 @@ class PublicRegistrationController extends Controller
 
         $plainPassword = 'password123';
 
-        // Create User account so member can login
-        \App\Models\User::$createMemberProfile = false;
         try {
-            $user = \App\Models\User::create([
-                'name'     => $data['full_name'],
-                'email'    => $data['email'],
-                'password' => \Illuminate\Support\Facades\Hash::make($plainPassword),
+            [$user, $member] = DB::transaction(function () use ($data, $plainPassword) {
+                // Ensure the default member role exists so assignRole never throws 500
+                Role::firstOrCreate(['name' => 'member', 'guard_name' => 'web']);
+
+                User::$createMemberProfile = false;
+                try {
+                    $user = User::create([
+                        'name'     => $data['full_name'],
+                        'email'    => $data['email'],
+                        'password' => Hash::make($plainPassword),
+                    ]);
+                } finally {
+                    User::$createMemberProfile = true;
+                }
+
+                $user->assignRole('member');
+
+                $data['user_id']           = $user->id;
+                $data['status']            = 'active';
+                $data['registration_type'] = 'Mshiriki Rasmi';
+
+                $member = Member::create($data);
+
+                return [$user, $member];
+            });
+        } catch (\Throwable $e) {
+            Log::error('Public registration failed: ' . $e->getMessage(), [
+                'exception' => $e,
+                'full_name' => $data['full_name'] ?? null,
+                'phone'     => $data['phone'] ?? null,
+                'email'     => $data['email'] ?? null,
             ]);
-        } finally {
-            \App\Models\User::$createMemberProfile = true;
+
+            return redirect()->route('public.register')
+                ->withInput($request->except(['_token', 'website']))
+                ->withErrors(['general' => 'Samahani, tatizo la muda limetokea wakati wa kuhifadhi taarifa zako. Tafadhali jaribu tena.']);
         }
 
-        // Assign default member role
-        $user->assignRole('member');
-
-        $data['user_id']           = $user->id;
-        $data['status']            = 'active';
-        $data['registration_type'] = 'Mshiriki Rasmi';
-
-        $member = Member::create($data);
-
-        // Send Welcome SMS with login credentials if phone is provided
+        // Send Welcome SMS asynchronously after response so slow/failing SMS API never causes 500 or timeout
         if (!empty($member->phone)) {
-            \App\Services\SmsService::sendRegistrationWelcome(
-                $member->phone,
-                $member->full_name,
-                $user->email,
-                $plainPassword
-            );
+            $phone    = $member->phone;
+            $fullName = $member->full_name;
+            $email    = $user->email;
+
+            app()->terminating(function () use ($phone, $fullName, $email, $plainPassword) {
+                try {
+                    SmsService::sendRegistrationWelcome($phone, $fullName, $email, $plainPassword);
+                } catch (\Throwable $e) {
+                    Log::error('Welcome SMS failed after public registration: ' . $e->getMessage());
+                }
+            });
         }
 
         return redirect()->route('public.register.success');
@@ -110,10 +157,12 @@ class PublicRegistrationController extends Controller
             $base = 'mshiriki';
         }
 
-        $candidate = $base . rand(100, 999) . '@hosannachurch.org';
-        while (Member::where('email', $candidate)->exists() || \App\Models\User::where('email', $candidate)->exists()) {
-            $candidate = $base . rand(1000, 9999) . '@hosannachurch.org';
-        }
+        do {
+            $candidate = $base . random_int(1000, 99999) . '@hosannachurch.org';
+        } while (
+            Member::withTrashed()->where('email', $candidate)->exists()
+            || User::where('email', $candidate)->exists()
+        );
 
         return $candidate;
     }

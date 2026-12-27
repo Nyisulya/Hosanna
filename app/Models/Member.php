@@ -22,7 +22,12 @@ class Member extends Model
         parent::boot();
 
         static::creating(function ($member) {
-            $member->member_number = 'MEM-' . strtoupper(uniqid());
+            if (empty($member->member_number)) {
+                do {
+                    $number = 'MEM-' . strtoupper(\Illuminate\Support\Str::random(10));
+                } while (static::withTrashed()->where('member_number', $number)->exists());
+                $member->member_number = $number;
+            }
         });
     }
 
