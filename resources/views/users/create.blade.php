@@ -24,6 +24,7 @@
                 <!-- Member -->
                 <div class="mb-4 md:col-span-2">
                     <label class="block text-gray-700 font-semibold mb-2" for="member_id">Member <span class="text-red-500">*</span></label>
+                    <input type="text" id="memberSearchInput" placeholder="Tafuta jina la mshiriki..." class="mb-2 w-full border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 text-sm px-3 py-2">
                     <div class="relative">
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none" style="z-index: 2;">
                             <i class="fas fa-users text-gray-400"></i>
@@ -31,16 +32,27 @@
                         <select name="member_id" id="member_id" class="pl-10 w-full border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 @error('member_id') border-red-500 @enderror" required>
                             <option value="">Select a Member</option>
                             @foreach($members as $member)
+                                @php
+                                    $hasAccount = (bool) $member->user;
+                                    $currentRole = $hasAccount ? ($member->user->roles->pluck('name')->first() ?? 'member') : '';
+                                    $memberEmail = $hasAccount ? $member->user->email : $member->email;
+                                @endphp
                                 <option value="{{ $member->id }}"
                                         data-name="{{ $member->full_name }}"
-                                        data-email="{{ $member->email }}"
+                                        data-email="{{ $memberEmail }}"
+                                        data-has-account="{{ $hasAccount ? '1' : '0' }}"
+                                        data-role="{{ $currentRole }}"
                                         {{ old('member_id') == $member->id ? 'selected' : '' }}>
-                                    {{ $member->full_name }} — {{ $member->member_number }}
+                                    {{ $member->full_name }} — {{ $member->member_number }}@if($hasAccount) ({{ ucfirst(str_replace('_', ' ', $currentRole)) }})@endif
                                 </option>
                             @endforeach
                         </select>
                     </div>
-                    <p class="text-xs text-gray-500 mt-1">Choose an existing member. The user account will be linked to this member.</p>
+                    <div id="existingAccountNotice" class="hidden mt-2 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 px-3 py-2 text-xs">
+                        <i class="fas fa-info-circle mr-1"></i>
+                        Mshiriki huyu tayari ana akaunti ya mtumiaji. Ukihifadhi, email/role yake itasasishwa (nenosiri si lazima kama hutaki kulibadilisha).
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1">Choose an existing member to create or update their user account and role.</p>
                     @error('member_id')
                         <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
                     @enderror
@@ -139,24 +151,63 @@
 @push('scripts')
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        // Member selection -> auto-fill email
+        // Member selection -> auto-fill email, role, and optional password for existing accounts
         const memberSelect = document.getElementById('member_id');
+        const memberSearch = document.getElementById('memberSearchInput');
         const emailInput = document.getElementById('email');
+        const roleSelect = document.getElementById('role');
+        const existingNotice = document.getElementById('existingAccountNotice');
+        const passwordInput = document.getElementById('password');
+        const passwordConfirmInput = document.getElementById('password_confirmation');
+
+        if (memberSearch && memberSelect) {
+            const allOptions = Array.from(memberSelect.options).map(opt => opt.cloneNode(true));
+            memberSearch.addEventListener('input', function () {
+                const q = this.value.trim().toLowerCase();
+                const currentVal = memberSelect.value;
+                memberSelect.innerHTML = '';
+                allOptions.forEach(opt => {
+                    if (!opt.value || opt.textContent.toLowerCase().includes(q)) {
+                        const clone = opt.cloneNode(true);
+                        if (clone.value === currentVal) clone.selected = true;
+                        memberSelect.appendChild(clone);
+                    }
+                });
+            });
+        }
 
         if (memberSelect && emailInput) {
-            const syncEmail = function () {
+            const syncMemberState = function () {
                 const opt = memberSelect.options[memberSelect.selectedIndex];
                 if (opt && opt.value) {
                     const memberEmail = opt.getAttribute('data-email');
+                    const hasAccount = opt.getAttribute('data-has-account') === '1';
+                    const currentRole = opt.getAttribute('data-role');
+
                     if (memberEmail) {
                         emailInput.value = memberEmail;
                     }
+                    if (hasAccount) {
+                        if (existingNotice) existingNotice.classList.remove('hidden');
+                        if (passwordInput) passwordInput.required = false;
+                        if (passwordConfirmInput) passwordConfirmInput.required = false;
+                        if (roleSelect && currentRole && !roleSelect.value) {
+                            roleSelect.value = currentRole;
+                        }
+                    } else {
+                        if (existingNotice) existingNotice.classList.add('hidden');
+                        if (passwordInput) passwordInput.required = true;
+                        if (passwordConfirmInput) passwordConfirmInput.required = true;
+                    }
+                } else {
+                    if (existingNotice) existingNotice.classList.add('hidden');
+                    if (passwordInput) passwordInput.required = true;
+                    if (passwordConfirmInput) passwordConfirmInput.required = true;
                 }
             };
-            memberSelect.addEventListener('change', syncEmail);
-            // Sync on load if a member was pre-selected (e.g. after validation error)
+            memberSelect.addEventListener('change', syncMemberState);
             if (memberSelect.value) {
-                syncEmail();
+                syncMemberState();
             }
         }
 

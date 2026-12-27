@@ -22,9 +22,9 @@ class UserController extends Controller
     {
         $this->authorize('create', User::class);
         $roles = Role::all();
-        $members = Member::whereNull('user_id')
+        $members = Member::with('user.roles')
             ->orderBy('full_name')
-            ->get(['id', 'full_name', 'email', 'member_number']);
+            ->get(['id', 'user_id', 'full_name', 'email', 'member_number']);
         return view('users.create', compact('roles', 'members'));
     }
 
@@ -32,30 +32,50 @@ class UserController extends Controller
     {
         $this->authorize('create', User::class);
 
+        $request->validate([
+            'member_id' => 'required|exists:members,id',
+        ]);
+
+        $member = Member::with('user')->findOrFail($request->input('member_id'));
+        $existingUser = $member->user;
+
         $validated = $request->validate([
             'member_id' => 'required|exists:members,id',
-            'email' => 'required|email|unique:users,email',
-            'password' => 'required|string|min:8|confirmed',
+            'email' => $existingUser
+                ? 'required|email|unique:users,email,' . $existingUser->id
+                : 'required|email|unique:users,email',
+            'password' => $existingUser
+                ? 'nullable|string|min:8|confirmed'
+                : 'required|string|min:8|confirmed',
             'role' => 'required|exists:roles,name',
         ]);
 
-        $member = Member::findOrFail($validated['member_id']);
+        if ($existingUser) {
+            $updateData = [
+                'name' => $member->full_name,
+                'email' => $validated['email'],
+            ];
+            if ($request->filled('password')) {
+                $updateData['password'] = bcrypt($validated['password']);
+            }
+            $existingUser->update($updateData);
+            $existingUser->syncRoles([$validated['role']]);
 
-        // A member can only be linked to a single user account
-        if ($member->user_id) {
-            return back()->withInput()->withErrors([
-                'member_id' => 'This member already has a user account.',
-            ]);
+            return redirect()->route('users.index')
+                ->with('status', 'User account updated and role assigned successfully');
         }
 
         // The member profile already exists, so skip auto-creating one
         User::$createMemberProfile = false;
-
-        $user = User::create([
-            'name' => $member->full_name,
-            'email' => $validated['email'],
-            'password' => bcrypt($validated['password']),
-        ]);
+        try {
+            $user = User::create([
+                'name' => $member->full_name,
+                'email' => $validated['email'],
+                'password' => bcrypt($validated['password']),
+            ]);
+        } finally {
+            User::$createMemberProfile = true;
+        }
 
         $member->update(['user_id' => $user->id]);
 
